@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SimplyKeys - Order Form</title>
+
+<!-- EmailJS SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+
+<!-- jsPDF for PDF download -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background: #f7f7f7;
+        margin: 0;
+        padding: 20px;
+    }
+
+    /* Fancy title */
+    #adminTitle {
+        text-align: center;
+        font-size: 32px;
+        font-weight: bold;
+        margin-bottom: 10px;
+        font-family: 'Georgia', serif;
+        letter-spacing: 2px;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .container {
+        width: 90%;
+        max-width: 600px;
+        margin: auto;
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 0 10px #ccc;
+    }
+
+    label {
+        font-weight: bold;
+        margin-top: 10px;
+        display: block;
+    }
+
+    input, select, textarea {
+        width: 100%;
+        padding: 10px;
+        margin-top: 5px;
+        border-radius: 5px;
+        border: 1px solid #aaa;
+    }
+
+    button {
+        width: 100%;
+        padding: 12px;
+        margin-top: 15px;
+        border: none;
+        border-radius: 5px;
+        background: black;
+        color: white;
+        font-size: 16px;
+        cursor: pointer;
+    }
+
+    button:hover {
+        background: #333;
+    }
+
+    .spotify-section {
+        display: none;
+        margin-top: 15px;
+        padding: 10px;
+        background: #f0f0f0;
+        border-radius: 5px;
+    }
+
+    /* ADMIN PANEL (HIDDEN BY DEFAULT) */
+    #adminPanel {
+        display: none;
+        margin-top: 30px;
+        padding: 20px;
+        background: white;
+        border-radius: 10px;
+        box-shadow: 0 0 10px #ccc;
+    }
+
+    .orderBox {
+        background: #fafafa;
+        padding: 10px;
+        border-left: 4px solid black;
+        margin-bottom: 10px;
+    }
+
+    .pdf-btn {
+        background: darkred;
+        width: auto;
+        margin-bottom: 15px;
+    }
+
+    /* POPUP MODAL */
+    #passwordModal {
+        display: none;
+        position: fixed;
+        z-index: 1000;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.5);
+    }
+
+    #passwordModalContent {
+        background: white;
+        width: 80%;
+        max-width: 300px;
+        margin: 150px auto;
+        padding: 20px;
+        border-radius: 10px;
+        text-align: center;
+    }
+
+    #passwordModalContent input {
+        width: 90%;
+    }
+</style>
+</head>
+
+<body>
+
+<h1 id="adminTitle">SimplyKeys</h1>
+
+<!-- PASSWORD MODAL -->
+<div id="passwordModal">
+    <div id="passwordModalContent">
+        <h3>Admin Access</h3>
+        <p>Enter password</p>
+        <input type="password" id="adminPassword">
+        <button onclick="checkPassword()">Unlock</button>
+        <button onclick="closeModal()" style="background:gray;margin-top:10px;">Cancel</button>
+    </div>
+</div>
+
+<div class="container">
+    
+    <!-- Instagram Link -->
+    <p style="text-align:center;">
+        <a href="https://www.instagram.com/simplykeys_official?igsh=ZnExM2hmdGlsYTRx" 
+           target="_blank" 
+           style="text-decoration:none; color:black; font-weight:bold;">
+           📷 DM us on Instagram @simplykeys_official
+        </a>
+    </p>
+
+    <!-- ORDER FORM -->
+    <form id="orderForm">
+
+        <label>Name</label>
+        <input type="text" id="name" required>
+
+        <label>Phone Number</label>
+        <input type="text" id="phone" required>
+
+        <label>Email</label>
+        <input type="email" id="email" required>
+
+        <label>Type of Keychain</label>
+        <select id="keyType" onchange="checkSpotify()" required>
+            <option value="">-- Select --</option>
+            <option value="Spotify Keychain">Spotify Keychain</option>
+            <option value="Photo Keychain">Photo Keychain</option>
+            <option value="Shinchan Keychain">Shinchan Keychain</option>
+        </select>
+
+        <!-- Spotify Extra Fields -->
+        <div class="spotify-section" id="spotifyFields">
+            <label>Song Name</label>
+            <input type="text" id="songName">
+
+            <label>Artist Name</label>
+            <input type="text" id="artistName">
+
+            <label>Spotify Link</label>
+            <input type="text" id="spotifyLink">
+
+            <label>Photo URL</label>
+            <input type="url" id="photoUrl" placeholder="https://...">
+        </div>
+
+        <label>Quantity</label>
+        <input type="number" id="quantity" min="1" value="1" required>
+
+        <label>Address</label>
+        <textarea id="address" required></textarea>
+
+        <button type="submit">Place Order</button>
+    </form>
+</div>
+
+<!-- ADMIN PANEL -->
+<div id="adminPanel">
+    <h2>Saved Orders (Admin Only)</h2>
+    <button class="pdf-btn" onclick="downloadPDF()">Download Orders as PDF</button>
+    <div id="displayOrders"></div>
+</div>
+
+
+<script>
+/* Initialize EmailJS */
+emailjs.init("Vy-9CvRHAmlmRhBIW");
+
+/* Show Spotify fields only for Spotify option */
+function checkSpotify() {
+    let type = document.getElementById("keyType").value;
+    let section = document.getElementById("spotifyFields");
+
+    section.style.display = (type === "Spotify Keychain") ? "block" : "none";
+    document.getElementById("photoUrl").required = (type === "Spotify Keychain");
+}
+
+/* Admin Title Click → Open Password Modal */
+document.getElementById("adminTitle").addEventListener("click", function() {
+    document.getElementById("passwordModal").style.display = "block";
+});
+
+/* Close modal */
+function closeModal() {
+    document.getElementById("passwordModal").style.display = "none";
+}
+
+/* Check password */
+function checkPassword() {
+    const pass = document.getElementById("adminPassword").value;
+
+    if (pass === "simplykeys2025") {
+        document.getElementById("passwordModal").style.display = "none";
+        document.getElementById("adminPanel").style.display = "block";
+        displayOrders();
+    } else {
+        alert("Incorrect password");
+    }
+}
+
+/* FORM SUBMIT */
+document.getElementById("orderForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    if (!confirm("Do you want to make final changes before placing the order?")) {
+        return;
+    }
+
+    const formData = {
+        name: name.value,
+        phone: phone.value,
+        email: email.value,
+        keyType: keyType.value,
+        quantity: quantity.value,
+        address: address.value,
+        songName: songName.value || 'N/A',
+        artistName: artistName.value || 'N/A',
+        spotifyLink: spotifyLink.value || 'N/A',
+        photoUrl: photoUrl.value || 'No photo provided',
+        timestamp: new Date().toLocaleString()
+    };
+
+    const emailParams = {
+        name: formData.name,
+        phone: formData.phone,
+        email: formData.email,
+        keychainType: formData.keyType,
+        quantity: formData.quantity,
+        address: formData.address,
+        songName: formData.songName,
+        artistName: formData.artistName,
+        spotifyLink: formData.spotifyLink,
+        photoUrl: formData.photoUrl,
+        timestamp: formData.timestamp
+    };
+
+    try {
+        const response = await emailjs.send(
+            "service_tmr2xb8",
+            "template_ns2xq44",
+            emailParams
+        );
+
+        if (response.status === 200) {
+            alert("Order submitted successfully!");
+            saveLocalOrder(formData);
+            orderForm.reset();
+            checkSpotify();
+        }
+    } catch (err) {
+        alert("Error placing order");
+    }
+});
+
+/* SAVE ORDERS LOCALLY */
+function saveLocalOrder(data) {
+    let saved = JSON.parse(localStorage.getItem("orders") || "[]");
+    saved.push(data);
+    localStorage.setItem("orders", JSON.stringify(saved));
+}
+
+/* DISPLAY ORDERS IN ADMIN PANEL */
+function displayOrders() {
+    let orders = JSON.parse(localStorage.getItem("orders") || "[]");
+    let box = document.getElementById("displayOrders");
+    box.innerHTML = "";
+
+    orders.forEach((o, i) => {
+        let spotify = "";
+        if (o.keyType === "Spotify Keychain") {
+            spotify = `
+                <b>Song:</b> ${o.songName}<br>
+                <b>Artist:</b> ${o.artistName}<br>
+                <b>Spotify Link:</b> ${o.spotifyLink}<br>
+                <b>Photo URL:</b> ${o.photoUrl}<br>
+            `;
+        }
+        box.innerHTML += `
+            <div class="orderBox">
+                <b>Order #${i + 1}</b> (${o.timestamp})<br>
+                <b>Name:</b> ${o.name}<br>
+                <b>Phone:</b> ${o.phone}<br>
+                <b>Email:</b> ${o.email}<br>
+                <b>Type:</b> ${o.keyType}<br>
+                ${spotify}
+                <b>Quantity:</b> ${o.quantity}<br>
+                <b>Address:</b> ${o.address}
+            </div>
+        `;
+    });
+}
+
+/* PDF DOWNLOAD */
+function downloadPDF() {
+    let orders = JSON.parse(localStorage.getItem("orders") || "[]");
+    if (orders.length === 0) {
+        alert("No orders available.");
+        return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF();
+    let y = 10;
+
+    pdf.setFontSize(18);
+    pdf.text("SimplyKeys - Customer Orders", 10, y);
+    y += 10;
+
+    orders.forEach((o, i) => {
+        pdf.setFontSize(12);
+        pdf.text(`Order #${i + 1} - ${o.timestamp}`, 10, y); y += 6;
+        pdf.text(`Name: ${o.name}`, 10, y); y += 6;
+        pdf.text(`Phone: ${o.phone}`, 10, y); y += 6;
+        pdf.text(`Email: ${o.email}`, 10, y); y += 6;
+        pdf.text(`Type: ${o.keyType}`, 10, y); y += 6;
+
+        if (o.keyType === "Spotify Keychain") {
+            pdf.text(`Song: ${o.songName}`, 10, y); y += 6;
+            pdf.text(`Artist: ${o.artistName}`, 10, y); y += 6;
+            pdf.text(`Spotify Link: ${o.spotifyLink}`, 10, y); y += 6;
+            pdf.text(`Photo URL: ${o.photoUrl}`, 10, y); y += 6;
+        }
+
+        pdf.text(`Quantity: ${o.quantity}`, 10, y); y += 6;
+        pdf.text(`Address: ${o.address}`, 10, y); y += 10;
+
+        if (y > 260) {
+            pdf.addPage();
+            y = 10;
+        }
+    });
+
+    pdf.save("SimplyKeys_Orders.pdf");
+}
+</script>
+
+</body>
+</html>
